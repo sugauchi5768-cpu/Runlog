@@ -107,6 +107,7 @@ td.ed{color:#5aa3e6;font-weight:700}
 details.card summary{font-size:14px;color:var(--sub);font-weight:600;cursor:pointer}
 ul.rules{font-size:13px;padding-left:18px;margin:10px 0 0;line-height:1.7}
 .ttag{font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:99px;padding:0 7px;margin-left:6px}
+.vchip{font:inherit;font-size:12px;font-weight:700;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:4px 10px;margin-right:8px}
 label.sw{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:6px 0}
 </style>
 </head>
@@ -115,7 +116,7 @@ label.sw{display:flex;justify-content:space-between;align-items:center;font-size
 <!-- 計測 -->
 <section class="view on" id="v-run">
   <div id="map"></div>
-  <div class="gps"><span><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS 取得中…</span></span><span id="clock"></span></div>
+  <div class="gps"><span><span class="dot" id="gpsDot"></span><span id="gpsTxt">GPS 取得中…</span></span><span><button id="vChip" class="vchip"></button><span id="clock"></span></span></div>
   <div class="notice hide" id="runNotice">計測中は画面を消さずにアプリを開いたままにしてください（ロック中・他アプリ表示中はGPSが止まります）</div>
   <div class="big"><b id="dist">0.00</b><span>km</span></div>
   <div class="grid3">
@@ -623,8 +624,10 @@ function renderProg(){
 }
 
 /* ---------- 設定・データ ---------- */
-$('optVoice').value=String(opt.vint);
-$('optVoice').onchange=e=>{opt.vint=+e.target.value;lsSet(OKEY,opt);if(opt.vint)speak('音声案内を'+(opt.vint===500?'500メートル':'1キロ')+'ごとにしました')};
+function setVint(v){opt.vint=v;lsSet(OKEY,opt);$('optVoice').value=String(v);$('vChip').textContent='🔊 '+(v===500?'500mごと':v===1000?'1kmごと':'オフ');if(v)speak('音声案内を'+(v===500?'500メートル':'1キロ')+'ごとにしました')}
+$('optVoice').value=String(opt.vint);$('vChip').textContent='🔊 '+(opt.vint===500?'500mごと':opt.vint===1000?'1kmごと':'オフ');
+$('optVoice').onchange=e=>setVint(+e.target.value);
+$('vChip').onclick=()=>setVint(opt.vint===500?1000:opt.vint===1000?0:500);
 $('bManual').onclick=async()=>{
   const body='<label>日付</label><input type="date" id="mD" value="'+dkey(Date.now())+'"><label>距離（km）</label><input type="number" id="mK" inputmode="decimal" step="0.01" value="5"><label>タイム（例 28:30 / 1:02:10）</label><input type="text" id="mT" inputmode="numeric" placeholder="28:30"><label>練習の種類</label>'+typeSel('mY','ジョグ');
   if(!await ask('手動で記録を追加',{body,ok:'追加'}))return;

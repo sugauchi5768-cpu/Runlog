@@ -1,5 +1,5 @@
 // ランログ Service Worker：アプリ本体をキャッシュしてオフラインでも起動できるようにする
-const CACHE = 'runlog-v1.1.1';
+const CACHE = 'runlog-v1.1.2';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './vendor/leaflet.js', './vendor/leaflet.css', './vendor/chart.umd.js',
