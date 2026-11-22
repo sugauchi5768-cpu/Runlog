@@ -262,7 +262,7 @@ function onPos(pos){
   R.halfs=R.halfs||0;R.lastHalfE=R.lastHalfE||0;
   while(R.dist>=(R.halfs+1)*500){
     const target=(R.halfs+1)*500,f=(target-prevD)/d,tc=R.last.e+f*(e-R.last.e);
-    const split=tc-R.lastHalfE;R.halfs++;R.lastHalfE=tc;announce(target,split);
+    const split=tc-R.lastHalfE;R.halfs++;R.lastHalfE=tc;announce(target,split,tc);
   }
   R.last={...p,e};
   const lp=seg[seg.length-1];
@@ -293,14 +293,14 @@ function drawTrack(){if(trackLine&&R)trackLine.setLatLngs(R.segs.filter(s=>s.len
 function speak(t){if(!opt.vint||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 const jt=sec=>{sec=Math.round(sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;return (h?h+'時間':'')+(m?m+'分':'')+x+'秒'};
 const jd=m=>{const k=Math.floor(m/1000),r=Math.round(m%1000);return (k?k+'キロ':'')+(r?r+'メートル':'')};
-function announce(mark,split){
+function announce(mark,split,at){
   if(!opt.vint||mark%opt.vint!==0)return;
   try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}
-  const avg='平均ペース、キロ'+jt(elapsed()/(R.dist/1000))+'。';
+  const tot='経過時間、'+jt(at!=null?at:elapsed())+'。',avg='平均ペース、キロ'+jt(elapsed()/(R.dist/1000))+'。';
   if(mark%1000===0){
-    speak(jd(mark)+'。ラップ、'+jt(R.laps[R.laps.length-1])+'。'+avg);
+    speak(jd(mark)+'。'+tot+'ラップ、'+jt(R.laps[R.laps.length-1])+'。'+avg);
   }else{
-    speak(jd(mark)+'。直近500メートルのペース、キロ'+jt(split*2)+'。'+avg);
+    speak(jd(mark)+'。'+tot+'直近500メートルのペース、キロ'+jt(split*2)+'。'+avg);
   }
 }
 let wake=null;
