@@ -152,8 +152,8 @@ label.sw{display:flex;justify-content:space-between;align-items:center;font-size
   <div class="card">
     <h3>設定・データ</h3>
     <label class="sw">音声案内<select id="optVoice" style="font:inherit;font-size:15px;padding:6px 8px;border-radius:8px;background:var(--bg);color:var(--tx);border:1px solid var(--line)"><option value="500">500mごと</option><option value="1000">1kmごと</option><option value="0">オフ</option></select></label>
-    <label class="sw">案内の声<select id="optVM" style="font:inherit;font-size:15px;padding:6px 8px;border-radius:8px;background:var(--bg);color:var(--tx);border:1px solid var(--line)"><option value="clip">録音音声（音楽を止めない）</option><option value="tts">iPhoneの読み上げ</option></select></label>
-    <p style="font-size:12px;color:var(--sub);margin:0 0 6px">「録音音声」はSpotifyなどの音楽に重ねて流れます（iPhoneのマナーモード中は鳴りません）。「iPhoneの読み上げ」はiOSによっては音楽が止まります。</p>
+    <label class="sw">案内の声<select id="optVM" style="font:inherit;font-size:15px;padding:6px 8px;border-radius:8px;background:var(--bg);color:var(--tx);border:1px solid var(--line)"><option value="clip">録音音声A（音楽を止めない）</option><option value="el">録音音声B（音楽を止めない）</option><option value="tts">iPhoneの読み上げ</option></select></label>
+    <p style="font-size:12px;color:var(--sub);margin:0 0 6px">「録音音声A／B」はSpotifyなどの音楽に重ねて流れます（鳴らし方が違うだけで声は同じ）（iPhoneのマナーモード中は鳴りません）。「iPhoneの読み上げ」はiOSによっては音楽が止まります。</p>
     <button class="ghost" id="bVTest" style="width:100%;margin-bottom:6px">案内の声をテスト</button>
     <div class="row" style="margin-top:8px">
       <button class="ghost" id="bManual">手動で記録を追加</button>
@@ -298,21 +298,43 @@ function tts(t){if(!window.speechSynthesis)return;try{const u=new SpeechSynthesi
 /* 録音音声の案内：Web Audioで鳴らし、ほかのアプリの音楽を止めない（iOSの読み上げは音楽を止めることがあるため） */
 const VLIST=["k1","k2","k3","k4","k5","k6","k7","k8","k9","k10","k11","k12","k13","k14","k15","k16","k17","k18","k19","k20","k21","k22","k23","k24","k25","k26","k27","k28","k29","k30","k31","k32","k33","k34","k35","k36","k37","k38","k39","k40","k41","k42","k43","k44","k45","k46","k47","k48","k49","k50","k51","k52","k53","k54","k55","k56","k57","k58","k59","k60","m100","m200","m300","m400","m500","m600","m700","m800","m900","h1","h2","h3","h4","h5","h6","h7","h8","h9","mi1","mi2","mi3","mi4","mi5","mi6","mi7","mi8","mi9","mi10","mi11","mi12","mi13","mi14","mi15","mi16","mi17","mi18","mi19","mi20","mi21","mi22","mi23","mi24","mi25","mi26","mi27","mi28","mi29","mi30","mi31","mi32","mi33","mi34","mi35","mi36","mi37","mi38","mi39","mi40","mi41","mi42","mi43","mi44","mi45","mi46","mi47","mi48","mi49","mi50","mi51","mi52","mi53","mi54","mi55","mi56","mi57","mi58","mi59","s0","s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s28","s29","s30","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s48","s49","s50","s51","s52","s53","s54","s55","s56","s57","s58","s59","p_kei","p_lap","p_rec","p_avg","p_kilo","w_start","w_pause","w_resume","w_end","w_v500","w_v1000","w_test"];
 const VO={ctx:null,buf:{},loading:false,srcs:[]};
+function voLoad(){
+  if(VO.loading)return;VO.loading=true;VO.err=VO.err||[];
+  const dec=()=>{VO.js=!!window.RUNLOG_VOICE;const V=window.RUNLOG_VOICE||{};
+    if(!VO.ctx)return;
+    VLIST.forEach(n=>{if(!V[n])return;try{const bin=atob(V[n]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      new Promise((ok,ng)=>{const p=VO.ctx.decodeAudioData(u.buffer,ok,ng);if(p&&p.catch)p.catch(ng)}).then(b=>{VO.buf[n]=b}).catch(e=>{VO.decErr=(VO.decErr||0)+1;VO.lastDec=String(e&&e.message||e)})}catch(e){VO.decErr=(VO.decErr||0)+1}})};
+  if(window.RUNLOG_VOICE)dec();else{const sc=document.createElement('script');sc.src='voice.js';sc.onload=dec;sc.onerror=()=>{VO.err.push('voice.jsを読み込めません')};document.head.appendChild(sc)}
+}
 function voInit(){
+  VO.err=VO.err||[];
   if(opt.vm==='tts')return;
-  try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}
+  try{if(navigator.audioSession&&navigator.audioSession.type!=='ambient')navigator.audioSession.type='ambient'}catch(e){VO.err.push('audioSession: '+e.message)}
+  if(opt.vm==='el'){
+    if(!VO.el){VO.el=new Audio();VO.el.setAttribute('playsinline','');VO.el.preload='auto'}
+    if(!VO.elUnlocked){try{VO.el.muted=true;VO.el.src='data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';const p=VO.el.play();if(p)p.then(()=>{VO.el.pause();VO.el.muted=false;VO.elUnlocked=true}).catch(e=>{VO.el.muted=false;VO.err.push('Audio解除: '+e.name)})}catch(e){VO.el.muted=false}}
+  }
   try{
-    if(!VO.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;VO.ctx=new AC()}
-    if(VO.ctx.state!=='running')VO.ctx.resume().catch(()=>{});
+    if(!VO.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC){VO.err.push('Web Audio非対応');return}VO.ctx=new AC()}
+    if(VO.ctx.state!=='running')VO.ctx.resume().catch(e=>VO.err.push('resume: '+e.name));
     if(!VO.unlocked){const b=VO.ctx.createBuffer(1,1,22050),s=VO.ctx.createBufferSource();s.buffer=b;s.connect(VO.ctx.destination);s.start(0);VO.unlocked=true}
-  }catch(e){return}
-  if(VO.loading)return;VO.loading=true;
-  const dec=()=>{const V=window.RUNLOG_VOICE||{};VLIST.forEach(n=>{if(!V[n])return;try{const bin=atob(V[n]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);new Promise((ok,ng)=>VO.ctx.decodeAudioData(u.buffer,ok,ng)).then(b=>{VO.buf[n]=b}).catch(()=>{})}catch(e){}})};
-  if(window.RUNLOG_VOICE)dec();else{const sc=document.createElement('script');sc.src='voice.js';sc.onload=dec;document.head.appendChild(sc)}
+  }catch(e){VO.err.push('AudioContext: '+e.message)}
+  voLoad();
 }
 ['touchend','click'].forEach(ev=>document.addEventListener(ev,voInit,{passive:true}));
+function playEl(tok,fallback){
+  const V=window.RUNLOG_VOICE;if(!V||!VO.el){tts(fallback);return}
+  const q=tok.slice();VO.elGen=(VO.elGen||0)+1;const g=VO.elGen;
+  const step=()=>{if(g!==VO.elGen||!q.length)return;const k=q.shift();
+    if(typeof k==='number'){setTimeout(step,k*1000);return}
+    if(!V[k]){step();return}
+    VO.el.onended=()=>setTimeout(step,30);VO.el.src='data:audio/mpeg;base64,'+V[k];
+    const p=VO.el.play();if(p&&p.catch)p.catch(e=>{VO.err.push('Audio再生: '+e.name);})};
+  step();
+}
 function play(tok,fallback){
   if(!opt.vint)return;
+  if(opt.vm==='el'&&tok.length){playEl(tok,fallback);return}
   if(!tok.length||opt.vm==='tts'||!VO.ctx||tok.some(t=>typeof t==='string'&&!VO.buf[t])){tts(fallback);return}
   try{
     if(VO.ctx.state!=='running')VO.ctx.resume().catch(()=>{});
@@ -663,7 +685,22 @@ $('optVoice').value=String(opt.vint);$('vChip').textContent='🔊 '+(opt.vint===
 $('optVoice').onchange=e=>setVint(+e.target.value);
 $('optVM').value=opt.vm||'clip';
 $('optVM').onchange=e=>{opt.vm=e.target.value;lsSet(OKEY,opt);voInit()};
-$('bVTest').onclick=()=>{voInit();const v=opt.vint;if(!v){notify('音声案内がオフになっています');return}const go=()=>speak('音声案内のテストです。音楽と重ねて流れます。1キロ500メートル。経過時間、9分52秒。',['w_test',0.4,'k1','m500',0.35,'p_kei',0.08,'mi9','s52']);let n=0;const w=()=>{if(opt.vm==='tts'||Object.keys(VO.buf).length>=VLIST.length||++n>30)go();else setTimeout(w,100)};w()};
+if(!['clip','el','tts'].includes(opt.vm))opt.vm='clip';
+$('bVTest').onclick=()=>{
+  voInit();if(!opt.vint){notify('音声案内がオフになっています');return}
+  // 確認音（ピッ）
+  try{if(opt.vm==='clip'&&VO.ctx){const o=VO.ctx.createOscillator(),gn=VO.ctx.createGain();o.frequency.value=880;gn.gain.value=0.3;o.connect(gn);gn.connect(VO.ctx.destination);const t=VO.ctx.currentTime;o.start(t);o.stop(t+0.25)}}catch(e){VO.err.push('確認音: '+e.message)}
+  const go=()=>{speak('音声案内のテストです。音楽と重ねて流れます。1キロ500メートル。経過時間、9分52秒。',['w_test',0.4,'k1','m500',0.35,'p_kei',0.08,'mi9','s52']);setTimeout(diag,4500)};
+  let n=0;const w=()=>{if(opt.vm==='tts'||(opt.vm==='el'&&window.RUNLOG_VOICE)||Object.keys(VO.buf).length>=VLIST.length||++n>40)go();else setTimeout(w,100)};setTimeout(w,400);
+};
+function diag(){
+  const m={clip:'録音音声A',el:'録音音声B',tts:'iPhoneの読み上げ'}[opt.vm||'clip'];
+  const L=['方式：'+m,'音声案内：'+(opt.vint?opt.vint+'mごと':'オフ'),'音声ファイル：'+(window.RUNLOG_VOICE?'読込済':'未読込'),
+    'AudioContext：'+(VO.ctx?VO.ctx.state+'（'+VO.ctx.sampleRate+'Hz）':'なし'),'音声の準備：'+Object.keys(VO.buf).length+'/'+VLIST.length+(VO.decErr?'（失敗'+VO.decErr+'）':''),
+    'audioSession：'+(navigator.audioSession?navigator.audioSession.type:'非対応'),'表示モード：'+(matchMedia('(display-mode: standalone)').matches||navigator.standalone?'ホーム画面アプリ':'ブラウザ')];
+  if(VO.lastDec)L.push('デコード：'+VO.lastDec);(VO.err||[]).slice(-4).forEach(e=>L.push('エラー：'+e));
+  ask('テスト結果\n\n'+L.join('\n')+'\n\n案内の声は聞こえましたか？\n聞こえない場合は「案内の声」を別の方式に変えて、もう一度テストしてください。この画面のスクリーンショットを送ってもらえれば原因を調べます。',{no:false,ok:'閉じる'});
+}
 $('vChip').onclick=()=>setVint(opt.vint===500?1000:opt.vint===1000?0:500);
 $('bManual').onclick=async()=>{
   const body='<label>日付</label><input type="date" id="mD" value="'+dkey(Date.now())+'"><label>距離（km）</label><input type="number" id="mK" inputmode="decimal" step="0.01" value="5"><label>タイム（例 28:30 / 1:02:10）</label><input type="text" id="mT" inputmode="numeric" placeholder="28:30"><label>練習の種類</label>'+typeSel('mY','ジョグ');
