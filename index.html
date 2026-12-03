@@ -152,6 +152,9 @@ label.sw{display:flex;justify-content:space-between;align-items:center;font-size
   <div class="card">
     <h3>設定・データ</h3>
     <label class="sw">音声案内<select id="optVoice" style="font:inherit;font-size:15px;padding:6px 8px;border-radius:8px;background:var(--bg);color:var(--tx);border:1px solid var(--line)"><option value="500">500mごと</option><option value="1000">1kmごと</option><option value="0">オフ</option></select></label>
+    <label class="sw">案内の声<select id="optVM" style="font:inherit;font-size:15px;padding:6px 8px;border-radius:8px;background:var(--bg);color:var(--tx);border:1px solid var(--line)"><option value="clip">録音音声（音楽を止めない）</option><option value="tts">iPhoneの読み上げ</option></select></label>
+    <p style="font-size:12px;color:var(--sub);margin:0 0 6px">「録音音声」はSpotifyなどの音楽に重ねて流れます（iPhoneのマナーモード中は鳴りません）。「iPhoneの読み上げ」はiOSによっては音楽が止まります。</p>
+    <button class="ghost" id="bVTest" style="width:100%;margin-bottom:6px">案内の声をテスト</button>
     <div class="row" style="margin-top:8px">
       <button class="ghost" id="bManual">手動で記録を追加</button>
       <button class="ghost" id="bExport">バックアップ書き出し</button>
@@ -291,7 +294,36 @@ function startWatch(){
 function drawTrack(){if(trackLine&&R)trackLine.setLatLngs(R.segs.filter(s=>s.length))}
 
 /* ---------- 音声・画面ロック防止 ---------- */
-function speak(t){if(!opt.vint||!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function tts(t){if(!window.speechSynthesis)return;try{const u=new SpeechSynthesisUtterance(t);u.lang='ja-JP';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+/* 録音音声の案内：Web Audioで鳴らし、ほかのアプリの音楽を止めない（iOSの読み上げは音楽を止めることがあるため） */
+const VLIST=["k1","k2","k3","k4","k5","k6","k7","k8","k9","k10","k11","k12","k13","k14","k15","k16","k17","k18","k19","k20","k21","k22","k23","k24","k25","k26","k27","k28","k29","k30","k31","k32","k33","k34","k35","k36","k37","k38","k39","k40","k41","k42","k43","k44","k45","k46","k47","k48","k49","k50","k51","k52","k53","k54","k55","k56","k57","k58","k59","k60","m100","m200","m300","m400","m500","m600","m700","m800","m900","h1","h2","h3","h4","h5","h6","h7","h8","h9","mi1","mi2","mi3","mi4","mi5","mi6","mi7","mi8","mi9","mi10","mi11","mi12","mi13","mi14","mi15","mi16","mi17","mi18","mi19","mi20","mi21","mi22","mi23","mi24","mi25","mi26","mi27","mi28","mi29","mi30","mi31","mi32","mi33","mi34","mi35","mi36","mi37","mi38","mi39","mi40","mi41","mi42","mi43","mi44","mi45","mi46","mi47","mi48","mi49","mi50","mi51","mi52","mi53","mi54","mi55","mi56","mi57","mi58","mi59","s0","s1","s2","s3","s4","s5","s6","s7","s8","s9","s10","s11","s12","s13","s14","s15","s16","s17","s18","s19","s20","s21","s22","s23","s24","s25","s26","s27","s28","s29","s30","s31","s32","s33","s34","s35","s36","s37","s38","s39","s40","s41","s42","s43","s44","s45","s46","s47","s48","s49","s50","s51","s52","s53","s54","s55","s56","s57","s58","s59","p_kei","p_lap","p_rec","p_avg","p_kilo","w_start","w_pause","w_resume","w_end","w_v500","w_v1000","w_test"];
+const VO={ctx:null,buf:{},loading:false,srcs:[]};
+function voInit(){
+  if(opt.vm==='tts')return;
+  try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}
+  try{
+    if(!VO.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;VO.ctx=new AC()}
+    if(VO.ctx.state!=='running')VO.ctx.resume().catch(()=>{});
+    if(!VO.unlocked){const b=VO.ctx.createBuffer(1,1,22050),s=VO.ctx.createBufferSource();s.buffer=b;s.connect(VO.ctx.destination);s.start(0);VO.unlocked=true}
+  }catch(e){return}
+  if(VO.loading)return;VO.loading=true;
+  const dec=()=>{const V=window.RUNLOG_VOICE||{};VLIST.forEach(n=>{if(!V[n])return;try{const bin=atob(V[n]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);new Promise((ok,ng)=>VO.ctx.decodeAudioData(u.buffer,ok,ng)).then(b=>{VO.buf[n]=b}).catch(()=>{})}catch(e){}})};
+  if(window.RUNLOG_VOICE)dec();else{const sc=document.createElement('script');sc.src='voice.js';sc.onload=dec;document.head.appendChild(sc)}
+}
+['touchend','click'].forEach(ev=>document.addEventListener(ev,voInit,{passive:true}));
+function play(tok,fallback){
+  if(!opt.vint)return;
+  if(!tok.length||opt.vm==='tts'||!VO.ctx||tok.some(t=>typeof t==='string'&&!VO.buf[t])){tts(fallback);return}
+  try{
+    if(VO.ctx.state!=='running')VO.ctx.resume().catch(()=>{});
+    VO.srcs.forEach(x=>{try{x.stop()}catch(e){}});VO.srcs=[];
+    let t=VO.ctx.currentTime+0.06;
+    tok.forEach(k=>{if(typeof k==='number'){t+=k;return}const s=VO.ctx.createBufferSource();s.buffer=VO.buf[k];s.connect(VO.ctx.destination);s.start(t);VO.srcs.push(s);t+=VO.buf[k].duration+0.03});
+  }catch(e){tts(fallback)}
+}
+const tTime=sec=>{sec=Math.round(sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60,o=[];if(h)o.push('h'+Math.min(h,9));if(m)o.push('mi'+m);if(x||!o.length)o.push('s'+x);return o};
+const tDist=m=>{const k=Math.floor(m/1000),r=Math.floor(m%1000/100)*100,o=[];if(k)o.push('k'+Math.min(k,60));if(r)o.push('m'+r);return o.length?o:['m100']};
+function speak(t,tok){play(tok||[],t)}
 const jt=sec=>{sec=Math.round(sec);const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),x=sec%60;return (h?h+'時間':'')+(m?m+'分':'')+x+'秒'};
 const jd=m=>{const k=Math.floor(m/1000),r=Math.round(m%1000);return (k?k+'キロ':'')+(r?r+'メートル':'')};
 function announce(mark,split,at){
@@ -299,9 +331,11 @@ function announce(mark,split,at){
   try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}
   const tot='経過時間、'+jt(at!=null?at:elapsed())+'。',avg='平均ペース、キロ'+jt(elapsed()/(R.dist/1000))+'。';
   if(mark%1000===0){
-    speak(jd(mark)+'。'+tot+'ラップ、'+jt(R.laps[R.laps.length-1])+'。'+avg);
+    const P=[0.35],T=at!=null?at:elapsed(),A=elapsed()/(R.dist/1000);
+    speak(jd(mark)+'。'+tot+'ラップ、'+jt(R.laps[R.laps.length-1])+'。'+avg,[...tDist(mark),...P,'p_kei',0.08,...tTime(T),...P,'p_lap',0.08,...tTime(R.laps[R.laps.length-1]),...P,'p_avg',0.08,'p_kilo',...tTime(A)]);
   }else{
-    speak(jd(mark)+'。'+tot+'直近500メートルのペース、キロ'+jt(split*2)+'。'+avg);
+    const P=[0.35],T=at!=null?at:elapsed(),A=elapsed()/(R.dist/1000);
+    speak(jd(mark)+'。'+tot+'直近500メートルのペース、キロ'+jt(split*2)+'。'+avg,[...tDist(mark),...P,'p_kei',0.08,...tTime(T),...P,'p_rec',0.08,'p_kilo',...tTime(split*2),...P,'p_avg',0.08,'p_kilo',...tTime(A)]);
   }
 }
 let wake=null;
@@ -348,13 +382,13 @@ function resetDisplay(){$('dist').textContent='0.00';$('time').textContent='0:00
 /* ---------- 操作 ---------- */
 $('bStart').onclick=()=>{
   R={start:new Date().toISOString(),status:'running',accMs:0,resumeAt:Date.now(),dist:0,segs:[[]],laps:[],lastLapE:0,halfs:0,lastHalfE:0,last:null,recent:[]};
-  follow=true;startWatch();wakeOn();speak('スタート');renderButtons();renderLaps();tick();persist();
+  follow=true;startWatch();wakeOn();voInit();speak('スタート',['w_start']);renderButtons();renderLaps();tick();persist();
   if(!lastFix||lastFix.acc>MAXACC)notify('GPSの精度が安定していません。精度表示が緑〜黄になってから走り出すと正確に計測できます。');
 };
 $('bPause').onclick=()=>{
   if(!R)return;
-  if(R.status==='running'){R.accMs+=Date.now()-R.resumeAt;R.status='paused';R.last=null;R.recent=[];wakeOff();speak('一時停止')}
-  else{R.status='running';R.resumeAt=Date.now();R.segs.push([]);follow=true;wakeOn();speak('再開')}
+  if(R.status==='running'){R.accMs+=Date.now()-R.resumeAt;R.status='paused';R.last=null;R.recent=[];wakeOff();speak('一時停止',['w_pause'])}
+  else{R.status='running';R.resumeAt=Date.now();R.segs.push([]);follow=true;wakeOn();speak('再開',['w_resume'])}
   renderButtons();tick();persist();
 };
 $('bStop').onclick=async()=>{
@@ -367,7 +401,7 @@ $('bStop').onclick=async()=>{
   const total=R.accMs/1000;
   runs.push({id:Date.now(),start:R.start,dist:Math.round(R.dist),time:Math.round(total),
     laps:R.laps.map(x=>Math.round(x*10)/10),track:R.segs.filter(s=>s.length>1),type:rtype});
-  saveRuns();speak('お疲れさまでした。'+km(R.dist)+'キロ');
+  saveRuns();speak('お疲れさまでした。'+km(R.dist)+'キロ',['w_end',0.3,...tDist(R.dist)]);
   const id=runs[runs.length-1].id;finish();showView('hist');openDetail(id);
 };
 function finish(){R=null;try{localStorage.removeItem(AKEY)}catch(e){}wakeOff();resetDisplay();renderButtons();renderLaps()}
@@ -624,9 +658,12 @@ function renderProg(){
 }
 
 /* ---------- 設定・データ ---------- */
-function setVint(v){opt.vint=v;lsSet(OKEY,opt);$('optVoice').value=String(v);$('vChip').textContent='🔊 '+(v===500?'500mごと':v===1000?'1kmごと':'オフ');if(v)speak('音声案内を'+(v===500?'500メートル':'1キロ')+'ごとにしました')}
+function setVint(v){opt.vint=v;lsSet(OKEY,opt);$('optVoice').value=String(v);$('vChip').textContent='🔊 '+(v===500?'500mごと':v===1000?'1kmごと':'オフ');if(v)speak('音声案内を'+(v===500?'500メートル':'1キロ')+'ごとにしました',[v===500?'w_v500':'w_v1000'])}
 $('optVoice').value=String(opt.vint);$('vChip').textContent='🔊 '+(opt.vint===500?'500mごと':opt.vint===1000?'1kmごと':'オフ');
 $('optVoice').onchange=e=>setVint(+e.target.value);
+$('optVM').value=opt.vm||'clip';
+$('optVM').onchange=e=>{opt.vm=e.target.value;lsSet(OKEY,opt);voInit()};
+$('bVTest').onclick=()=>{voInit();const v=opt.vint;if(!v){notify('音声案内がオフになっています');return}const go=()=>speak('音声案内のテストです。音楽と重ねて流れます。1キロ500メートル。経過時間、9分52秒。',['w_test',0.4,'k1','m500',0.35,'p_kei',0.08,'mi9','s52']);let n=0;const w=()=>{if(opt.vm==='tts'||Object.keys(VO.buf).length>=VLIST.length||++n>30)go();else setTimeout(w,100)};w()};
 $('vChip').onclick=()=>setVint(opt.vint===500?1000:opt.vint===1000?0:500);
 $('bManual').onclick=async()=>{
   const body='<label>日付</label><input type="date" id="mD" value="'+dkey(Date.now())+'"><label>距離（km）</label><input type="number" id="mK" inputmode="decimal" step="0.01" value="5"><label>タイム（例 28:30 / 1:02:10）</label><input type="text" id="mT" inputmode="numeric" placeholder="28:30"><label>練習の種類</label>'+typeSel('mY','ジョグ');

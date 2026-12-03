@@ -1,9 +1,10 @@
 // ランログ Service Worker：アプリ本体をキャッシュしてオフラインでも起動できるようにする
-const CACHE = 'runlog-v1.1.2';
+const CACHE = 'runlog-v1.2.1';
 const SHELL = [
   './', './index.html', './manifest.webmanifest',
   './vendor/leaflet.js', './vendor/leaflet.css', './vendor/chart.umd.js',
-  './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'
+  './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png',
+  './voice.js'
 ];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
