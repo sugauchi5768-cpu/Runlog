@@ -152,9 +152,9 @@ label.sw{display:flex;justify-content:space-between;align-items:center;font-size
   <div class="card">
     <h3>設定・データ</h3>
     <label class="sw">音声案内<select id="optVoice" style="font:inherit;font-size:15px;padding:6px 8px;border-radius:8px;background:var(--bg);color:var(--tx);border:1px solid var(--line)"><option value="500">500mごと</option><option value="1000">1kmごと</option><option value="0">オフ</option></select></label>
-    <label class="sw">案内の声<select id="optVM" style="font:inherit;font-size:15px;padding:6px 8px;border-radius:8px;background:var(--bg);color:var(--tx);border:1px solid var(--line)"><option value="clip">録音音声A（音楽を止めない）</option><option value="el">録音音声B（音楽を止めない）</option><option value="tts">iPhoneの読み上げ</option></select></label>
-    <p style="font-size:12px;color:var(--sub);margin:0 0 6px">「録音音声A／B」はSpotifyなどの音楽に重ねて流れます（鳴らし方が違うだけで声は同じ）（iPhoneのマナーモード中は鳴りません）。「iPhoneの読み上げ」はiOSによっては音楽が止まります。</p>
-    <button class="ghost" id="bVTest" style="width:100%;margin-bottom:6px">案内の声をテスト</button>
+    <label class="sw">案内の声<select id="optVM" style="font:inherit;font-size:15px;padding:6px 8px;border-radius:8px;background:var(--bg);color:var(--tx);border:1px solid var(--line)"><option value="clip">録音音声（音楽を止めない）</option><option value="tts">iPhoneの読み上げ</option></select></label>
+    <p style="font-size:12px;color:var(--sub);margin:0 0 6px">「録音音声」はSpotifyなどの音楽に重ねて流れます（iPhoneのマナーモード中は鳴りません）。「iPhoneの読み上げ」はiOSによっては音楽が止まります。</p>
+    <label class="sw">体重（消費カロリーの計算用）<span><input type="number" id="optKg" inputmode="decimal" step="0.1" min="20" max="200" placeholder="65" style="width:80px;font:inherit;font-size:15px;padding:6px 8px;border-radius:8px;background:var(--bg);color:var(--tx);border:1px solid var(--line);text-align:right"> kg</span></label>
     <div class="row" style="margin-top:8px">
       <button class="ghost" id="bManual">手動で記録を追加</button>
       <button class="ghost" id="bExport">バックアップ書き出し</button>
@@ -171,6 +171,7 @@ label.sw{display:flex;justify-content:space-between;align-items:center;font-size
   <h2 id="dTitle"></h2>
   <div id="dmap"></div>
   <div class="grid3" id="dStats"></div>
+  <div class="card" id="dKcal" style="display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 14px"></div>
   <div class="card" style="display:flex;align-items:center;gap:10px;padding:10px 14px"><span style="font-size:13px;color:var(--sub);white-space:nowrap">練習の種類</span><select id="dType" class="sel" style="margin:0"></select></div>
   <div class="card"><h3>1kmラップ</h3><table id="dLaps"></table></div>
 </div>
@@ -310,10 +311,6 @@ function voInit(){
   VO.err=VO.err||[];
   if(opt.vm==='tts')return;
   try{if(navigator.audioSession&&navigator.audioSession.type!=='ambient')navigator.audioSession.type='ambient'}catch(e){VO.err.push('audioSession: '+e.message)}
-  if(opt.vm==='el'){
-    if(!VO.el){VO.el=new Audio();VO.el.setAttribute('playsinline','');VO.el.preload='auto'}
-    if(!VO.elUnlocked){try{VO.el.muted=true;VO.el.src='data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';const p=VO.el.play();if(p)p.then(()=>{VO.el.pause();VO.el.muted=false;VO.elUnlocked=true}).catch(e=>{VO.el.muted=false;VO.err.push('Audio解除: '+e.name)})}catch(e){VO.el.muted=false}}
-  }
   try{
     if(!VO.ctx){const AC=window.AudioContext||window.webkitAudioContext;if(!AC){VO.err.push('Web Audio非対応');return}VO.ctx=new AC()}
     if(VO.ctx.state!=='running')VO.ctx.resume().catch(e=>VO.err.push('resume: '+e.name));
@@ -322,19 +319,8 @@ function voInit(){
   voLoad();
 }
 ['touchend','click'].forEach(ev=>document.addEventListener(ev,voInit,{passive:true}));
-function playEl(tok,fallback){
-  const V=window.RUNLOG_VOICE;if(!V||!VO.el){tts(fallback);return}
-  const q=tok.slice();VO.elGen=(VO.elGen||0)+1;const g=VO.elGen;
-  const step=()=>{if(g!==VO.elGen||!q.length)return;const k=q.shift();
-    if(typeof k==='number'){setTimeout(step,k*1000);return}
-    if(!V[k]){step();return}
-    VO.el.onended=()=>setTimeout(step,30);VO.el.src='data:audio/mpeg;base64,'+V[k];
-    const p=VO.el.play();if(p&&p.catch)p.catch(e=>{VO.err.push('Audio再生: '+e.name);})};
-  step();
-}
 function play(tok,fallback){
   if(!opt.vint)return;
-  if(opt.vm==='el'&&tok.length){playEl(tok,fallback);return}
   if(!tok.length||opt.vm==='tts'||!VO.ctx||tok.some(t=>typeof t==='string'&&!VO.buf[t])){tts(fallback);return}
   try{
     if(VO.ctx.state!=='running')VO.ctx.resume().catch(()=>{});
@@ -588,6 +574,20 @@ async function raceDialog(){
 function typeSel(id,v){return '<select id="'+id+'" class="sel">'+TYPES.map(t=>'<option'+(t===v?' selected':'')+'>'+t+'</option>').join('')+'</select>'}
 function guessType(distM){const dow=new Date().getDay(),w=curW(),p=w>=1&&w<=NW?pw(w):null;if(distM>=28000)return'30km走';if(dow===0||(p&&distM>=p.long*1000*0.8&&distM>=10000))return'ロング走';return'ジョグ'}
 
+/* ---------- 消費カロリー目安 ---------- */
+// ACSMの代謝計算式（平地）：ラン VO2=0.2×速度(m/分)+3.5、ウォーク VO2=0.1×速度+3.5（ml/kg/分）、酸素1L≒5kcal
+function bodyKg(){
+  if(opt.kg>0)return{kg:opt.kg,set:true};
+  let w=0,kg=null;try{Object.keys(plan.wm||{}).forEach(k=>{const m=plan.wm[k];if(m&&m.kg>0&&+k>w){w=+k;kg=m.kg}})}catch(e){}
+  return kg?{kg,set:true}:{kg:65,set:false};
+}
+function kcal(r){
+  const min=r.time/60;if(!(min>0)||!(r.dist>0))return 0;
+  const v=r.dist/min,vo2=(r.type==='ウォーク'?0.1:0.2)*v+3.5;
+  return Math.round(vo2*bodyKg().kg*min/1000*5);
+}
+const kcalNote=()=>{const b=bodyKg();return '体重'+b.kg+'kgで計算'+(b.set?'':'（設定で体重を入れると正確になります）')};
+
 /* ---------- 履歴 ---------- */
 function bestLap(r){return r.laps&&r.laps.length?Math.min(...r.laps):null}
 function renderHist(){
@@ -596,9 +596,10 @@ function renderHist(){
   let h='';
   Object.keys(g).sort().reverse().forEach(k=>{
     const rs=g[k],tot=rs.reduce((s,r)=>s+r.dist,0);
-    h+='<div class="day"><div class="dayh"><span>'+dlabel(k)+'</span><span>合計 <b>'+km(tot)+' km</b></span></div>';
+    const kc=rs.reduce((s,r)=>s+kcal(r),0);
+    h+='<div class="day"><div class="dayh"><span>'+dlabel(k)+'</span><span>合計 <b>'+km(tot)+' km</b>・約'+kc+' kcal</span></div>';
     rs.slice().reverse().forEach(r=>{const bl=bestLap(r),t=new Date(r.start);
-      h+='<div class="run" data-id="'+r.id+'"><div class="l"><b>'+km(r.dist)+'</b> km<small>'+pad(t.getHours())+':'+pad(t.getMinutes())+' 開始'+(r.manual?'・手動':'')+'<span class="ttag">'+(r.type||'ジョグ')+'</span></small></div><div class="r"><b>'+fmtP(r.time/(r.dist/1000))+'</b>/km<small>'+fmtT(r.time)+(bl?'・ベスト '+fmtP(bl):'')+'</small></div></div>'});
+      h+='<div class="run" data-id="'+r.id+'"><div class="l"><b>'+km(r.dist)+'</b> km<small>'+pad(t.getHours())+':'+pad(t.getMinutes())+' 開始・約'+kcal(r)+'kcal'+(r.manual?'・手動':'')+'<span class="ttag">'+(r.type||'ジョグ')+'</span></small></div><div class="r"><b>'+fmtP(r.time/(r.dist/1000))+'</b>/km<small>'+fmtT(r.time)+(bl?'・ベスト '+fmtP(bl):'')+'</small></div></div>'});
     h+='</div>';
   });
   $('histList').innerHTML=h;
@@ -611,7 +612,8 @@ function openDetail(id){
   $('dTitle').textContent=(t.getMonth()+1)+'/'+t.getDate()+'（'+WD[t.getDay()]+'） '+pad(t.getHours())+':'+pad(t.getMinutes());
   $('dStats').innerHTML='<div class="stat"><small>距離</small><b>'+km(r.dist)+'</b><em>km</em></div><div class="stat"><small>タイム</small><b>'+fmtT(r.time)+'</b></div><div class="stat"><small>平均ペース</small><b>'+fmtP(r.time/(r.dist/1000))+'</b><em>/km</em></div>';
   $('dType').innerHTML=TYPES.map(t=>'<option'+(t===(r.type||'ジョグ')?' selected':'')+'>'+t+'</option>').join('');
-  $('dType').onchange=e=>{r.type=e.target.value;saveRuns();renderHist()};
+  const shK=()=>{$('dKcal').innerHTML='<span style="font-size:13px;color:var(--sub)">消費カロリー目安<br><small style="font-size:11px">'+kcalNote()+'</small></span><span><b style="font-size:24px;font-variant-numeric:tabular-nums">'+kcal(r)+'</b> kcal</span>'};shK();
+  $('dType').onchange=e=>{r.type=e.target.value;saveRuns();renderHist();shK()};
   $('dLaps').innerHTML=r.laps.length?lapRows(r.laps):'<tr><td class="empty" style="padding:12px 0">1km未満のためラップはありません</td></tr>';
   $('detail').classList.remove('hide');
   const has=r.track&&r.track.some(s=>s.length>1);
@@ -653,7 +655,7 @@ function renderProg(){
   const mDiff=prevM.d?'<em>先月 '+km(prevM.d)+' km</em>':'<em>&nbsp;</em>';
   $('kpi').innerHTML=
     '<div class="stat"><small>直近30日の平均ペース</small><b>'+fmtP(r30.p)+'</b>'+diff+'</div>'+
-    '<div class="stat"><small>今月の距離</small><b>'+km(thisM.d)+'</b><em>km・'+thisM.n+'回</em>'+mDiff+'</div>'+
+    '<div class="stat"><small>今月の距離</small><b>'+km(thisM.d)+'</b><em>km・'+thisM.n+'回・約'+runs.filter(r=>mkey(r.start)===tm).reduce((s,r)=>s+kcal(r),0).toLocaleString()+'kcal</em>'+mDiff+'</div>'+
     '<div class="stat"><small>ベスト1kmラップ</small><b>'+fmtP(b1)+'</b><em>'+md(b1d)+'</em></div>'+
     '<div class="stat"><small>ベスト5km（連続ラップ）</small><b>'+(b5?fmtT(b5):'--')+'</b><em>'+md(b5d)+'</em></div>'+
     '<div class="stat"><small>最長距離</small><b>'+(lng?km(lng.dist):'--')+'</b><em>'+(lng?'km・'+md(lng.start):'')+'</em></div>'+
@@ -685,22 +687,9 @@ $('optVoice').value=String(opt.vint);$('vChip').textContent='🔊 '+(opt.vint===
 $('optVoice').onchange=e=>setVint(+e.target.value);
 $('optVM').value=opt.vm||'clip';
 $('optVM').onchange=e=>{opt.vm=e.target.value;lsSet(OKEY,opt);voInit()};
-if(!['clip','el','tts'].includes(opt.vm))opt.vm='clip';
-$('bVTest').onclick=()=>{
-  voInit();if(!opt.vint){notify('音声案内がオフになっています');return}
-  // 確認音（ピッ）
-  try{if(opt.vm==='clip'&&VO.ctx){const o=VO.ctx.createOscillator(),gn=VO.ctx.createGain();o.frequency.value=880;gn.gain.value=0.3;o.connect(gn);gn.connect(VO.ctx.destination);const t=VO.ctx.currentTime;o.start(t);o.stop(t+0.25)}}catch(e){VO.err.push('確認音: '+e.message)}
-  const go=()=>{speak('音声案内のテストです。音楽と重ねて流れます。1キロ500メートル。経過時間、9分52秒。',['w_test',0.4,'k1','m500',0.35,'p_kei',0.08,'mi9','s52']);setTimeout(diag,4500)};
-  let n=0;const w=()=>{if(opt.vm==='tts'||(opt.vm==='el'&&window.RUNLOG_VOICE)||Object.keys(VO.buf).length>=VLIST.length||++n>40)go();else setTimeout(w,100)};setTimeout(w,400);
-};
-function diag(){
-  const m={clip:'録音音声A',el:'録音音声B',tts:'iPhoneの読み上げ'}[opt.vm||'clip'];
-  const L=['方式：'+m,'音声案内：'+(opt.vint?opt.vint+'mごと':'オフ'),'音声ファイル：'+(window.RUNLOG_VOICE?'読込済':'未読込'),
-    'AudioContext：'+(VO.ctx?VO.ctx.state+'（'+VO.ctx.sampleRate+'Hz）':'なし'),'音声の準備：'+Object.keys(VO.buf).length+'/'+VLIST.length+(VO.decErr?'（失敗'+VO.decErr+'）':''),
-    'audioSession：'+(navigator.audioSession?navigator.audioSession.type:'非対応'),'表示モード：'+(matchMedia('(display-mode: standalone)').matches||navigator.standalone?'ホーム画面アプリ':'ブラウザ')];
-  if(VO.lastDec)L.push('デコード：'+VO.lastDec);(VO.err||[]).slice(-4).forEach(e=>L.push('エラー：'+e));
-  ask('テスト結果\n\n'+L.join('\n')+'\n\n案内の声は聞こえましたか？\n聞こえない場合は「案内の声」を別の方式に変えて、もう一度テストしてください。この画面のスクリーンショットを送ってもらえれば原因を調べます。',{no:false,ok:'閉じる'});
-}
+if(!['clip','tts'].includes(opt.vm))opt.vm='clip';
+$('optKg').value=opt.kg||'';
+$('optKg').onchange=e=>{const v=parseFloat(e.target.value);opt.kg=v>=20&&v<=200?v:null;if(!opt.kg)e.target.value='';lsSet(OKEY,opt)};
 $('vChip').onclick=()=>setVint(opt.vint===500?1000:opt.vint===1000?0:500);
 $('bManual').onclick=async()=>{
   const body='<label>日付</label><input type="date" id="mD" value="'+dkey(Date.now())+'"><label>距離（km）</label><input type="number" id="mK" inputmode="decimal" step="0.01" value="5"><label>タイム（例 28:30 / 1:02:10）</label><input type="text" id="mT" inputmode="numeric" placeholder="28:30"><label>練習の種類</label>'+typeSel('mY','ジョグ');
